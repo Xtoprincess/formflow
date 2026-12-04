@@ -228,8 +228,4 @@ No secret will be hardcoded in my Dockerfiles, application source code or commit
 
 ## Notes where the build differs from this worksheet
 
-I will complete this section after implementing and testing the application.
-
-I will record any differences between my original design and the final implementation, together with the reason for each change.
-
-- No implementation differences have been confirmed yet.
+The original deployment plan was adapted to use AWS EC2 instead of Azure. An Ubuntu EC2 virtual machine hosts the application, and GitHub Actions handles automated Docker image builds and deployment.

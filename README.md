@@ -1,3 +1,375 @@
-# FormFlow
+# FormFlow — Dockerized 3-Tier Application with CI/CD
 
-Replace this file with your own README.
+## 1. Project Overview
+
+FormFlow is a Dockerized three-tier web application that allows users to submit messages through a web form. The application uses a frontend, backend API and PostgreSQL database.
+
+The project demonstrates containerization, Docker Compose, Docker Hub image management, automated testing and deployment using GitHub Actions, and deployment to an AWS EC2 Ubuntu virtual machine.
+
+The application is deployed using a CI/CD pipeline that builds, tests, pushes and deploys versioned Docker images.
+
+## 2. Architecture
+
+The application contains three tiers:
+
+1. **Frontend:** Provides the web interface used by visitors.
+2. **Backend:** Handles application requests and communicates with the database.
+3. **Database:** PostgreSQL stores submitted messages.
+
+The frontend and backend communicate through the frontend network. The backend communicates with PostgreSQL through the backend network.
+
+Only HTTP port 80 is publicly exposed. The backend and database ports are not directly exposed to the public internet.
+
+### Architecture diagram
+
+![FormFlow architecture](docs/architecture.png)
+
+## 3. Technology Stack
+
+- Docker
+- Docker Compose
+- Docker Hub
+- GitHub Actions
+- AWS EC2
+- Ubuntu Linux
+- PostgreSQL 16
+- Nginx
+- Git and GitHub
+- Bash scripts
+
+## 4. Repository Structure
+
+```text
+formflow/
+├── .github/
+│   ├── scripts/
+│   └── workflows/
+│       ├── ci-cd.yml
+│       └── rollback.yml
+├── backend/
+│   └── Dockerfile
+├── deploy/
+│   ├── deploy.sh
+│   ├── rollback.sh
+│   ├── make-env.sh
+│   └── env-sync.sh
+├── docs/
+│   ├── Screenshots/
+│   ├── architecture.png
+│   ├── design-worksheet.md
+│   ├── incident-report.md
+│   └── incident-report.pdf
+├── frontend/
+│   └── Dockerfile
+├── infra/
+├── docker-compose.yml
+├── docker-compose.prod.yml
+└── README.md
+```
+
+## 5. Running the Application Locally
+
+### Requirements
+
+Install the following before running the application:
+
+- Git
+- Docker Desktop
+- Docker Compose
+
+### Clone the repository
+
+```bash
+git clone https://github.com/Xtoprincess/formflow.git
+cd formflow
+```
+
+### Configure environment variables
+
+Create a `.env` file in the project root using the required application settings.
+
+The configuration includes:
+
+- `IMAGE_TAG`
+- `DOCKERHUB_USER`
+- `DB_NAME`
+- `DB_USER`
+- `DB_PASSWORD`
+- `HTTP_PORT`
+
+Use your own secure database password. Do not commit `.env` to GitHub.
+
+### Start the application
+
+```bash
+docker compose up --build -d
+```
+
+### Check the containers
+
+```bash
+docker compose ps
+```
+
+### Check application health
+
+```bash
+curl http://localhost/api/health
+```
+
+A successful response reports the database status, application status and running version.
+
+### Stop the application
+
+```bash
+docker compose down
+```
+
+## 6. Docker Images and Versioning
+
+The frontend and backend are built as separate Docker images and published to Docker Hub.
+
+Docker Hub account:
+
+`endysamson`
+
+Images are tagged using the first seven characters of the Git commit SHA.
+
+Example:
+
+```text
+sha-687e2ea
+```
+
+This approach makes each deployment identifiable and allows a previous version to be restored.
+
+The PostgreSQL image uses:
+
+```text
+postgres:16-alpine
+```
+
+## 7. CI/CD Pipeline
+
+The CI/CD pipeline is implemented with GitHub Actions.
+
+Workflow file:
+
+`.github/workflows/ci-cd.yml`
+
+The pipeline runs automatically when code is pushed to the `main` branch. It can also be started manually.
+
+### Build and test stage
+
+The pipeline:
+
+1. Checks out the repository.
+2. Checks that the required GitHub secrets exist.
+3. Generates a commit-based image tag.
+4. Logs in to Docker Hub.
+5. Builds the frontend and backend images.
+6. Starts a temporary application environment.
+7. Runs smoke tests.
+8. Removes the temporary test environment.
+9. Pushes the images to Docker Hub after successful testing.
+
+### Deployment stage
+
+After the build and test job succeeds, the deployment job:
+
+1. Establishes a secure SSH connection to the AWS EC2 virtual machine.
+2. Copies the production deployment files.
+3. Synchronises the database password.
+4. Deploys the new version.
+5. Checks the application through its public HTTP address.
+6. Records deployment history.
+
+If the public check fails, the workflow attempts to restore the previous working version.
+
+## 8. AWS Deployment
+
+The application is deployed to an Ubuntu virtual machine on AWS EC2.
+
+The deployment uses Docker and Docker Compose on the VM.
+
+The production deployment files are stored in:
+
+`/opt/formflow`
+
+The deployment configuration includes:
+
+- `docker-compose.prod.yml`
+- `deploy.sh`
+- `rollback.sh`
+- `make-env.sh`
+- `env-sync.sh`
+
+The production `.env` file stays on the VM and is not copied into the GitHub repository.
+
+The public application is accessed through HTTP port 80.
+
+## 9. Secrets and Configuration
+
+Sensitive values are stored as GitHub Actions repository secrets and are never written directly into the workflow files.
+
+The seven GitHub secrets used by this project are:
+
+| Secret name | Purpose |
+|---|---|
+| `DB_PASSWORD` | Database password |
+| `DOCKERHUB_TOKEN` | Docker Hub authentication |
+| `DOCKERHUB_USERNAME` | Docker Hub account |
+| `VM_HOST` | AWS VM address |
+| `VM_HOST_FINGERPRINT` | SSH host verification |
+| `VM_SSH_PRIVATE_KEY` | SSH authentication |
+| `VM_USER` | VM login username |
+
+Secret values must never be included in screenshots, documentation or source control.
+
+## 10. Rollback and Recovery
+
+The project supports automatic and manual rollback.
+
+### Automatic rollback
+
+If the deployment's public health check fails, the pipeline attempts to restore the previous working version.
+
+The deployment scripts also maintain deployment history.
+
+### Manual rollback
+
+The manual rollback workflow is:
+
+`GitHub → Actions → Rollback → Run workflow`
+
+A specific version tag can be entered, for example:
+
+```text
+sha-6e1f13c
+```
+
+If the tag field is left empty, the VM uses the previously saved version.
+
+The rollback workflow checks the live version and verifies the public application after the rollback.
+
+## 11. Clean Clone Test
+
+A clean-clone test was performed to confirm that the repository could be cloned into a fresh folder and run independently.
+
+The test included:
+
+- Cloning the GitHub repository into a separate folder.
+- Configuring the environment file.
+- Building and starting the application.
+- Checking all three containers.
+- Testing the health endpoint.
+- Confirming that the database was available.
+
+The test returned a successful health response:
+
+```json
+{
+  "database": "up",
+  "status": "ok",
+  "version": "local-dev"
+}
+```
+
+The temporary containers and test folder were removed after verification.
+
+## 12. Challenges and Solutions
+
+One challenge encountered during the project was a Docker Hub authentication issue caused by an access token without the required write permission.
+
+The issue was resolved by using a Docker Hub token with the correct Read & Write permissions and updating the corresponding GitHub secret.
+
+The pipeline was then rerun successfully, and the Docker images were pushed and deployed.
+
+Another adaptation was using AWS EC2 instead of Azure for virtual machine deployment. This allowed the project to retain its Docker and GitHub Actions deployment approach while using the available cloud account.
+
+## 13. Cleanup and Cost Considerations
+
+The project uses AWS EC2 and Docker Hub.
+
+To avoid unnecessary cloud charges, the EC2 instance should be stopped or terminated when it is no longer required. Note that stopping an instance does not necessarily remove all associated storage charges.
+
+Local Docker resources can be stopped using:
+
+```bash
+docker compose down
+```
+
+Do not remove production data volumes unless the data is no longer needed.
+
+## 14. Screenshots and Evidence
+
+The following screenshots document the project setup, application, Docker images, deployment pipeline, rollback and clean-clone test.
+
+### Initial setup and local application
+
+1. `01-vscode-open.png.png` — FormFlow project open in Visual Studio Code.
+2. `02-formflow-successful-submsission.png.png` — Successful form submission.
+3. `03-health-version-network-checks.png.png` — Application health, version and network checks.
+4. `04-git-status.png.png` — Git repository status.
+5. `05-docker-build-push.png.png` — Docker image build and push.
+6. `06-backend-tags-tab.png.png` — Backend Docker Hub tags.
+7. `07-frontend-tags-tab.png.png` — Frontend Docker Hub tags.
+8. `08-terminal-docker-images-with-no-tags.png.png` — Docker images before version tagging.
+9. `09-terminal-with-the-three-container-running.png.png` — Three application containers running.
+10. `10-formfow-with-public-IP-sha-6e1f13c.png.png` — Application accessed through the public IP.
+
+### Infrastructure and CI/CD
+
+11. `11-Port 5000-5432- timeout.png.png` — Backend and database ports are not publicly accessible.
+12. `12-docker-port-mappings-showing-only-port-80-publicly-exposed.png.png` — Only HTTP port 80 is publicly exposed.
+13. `13-finished-sucessful-deployment-on-github.png.png` — Successful GitHub Actions deployment.
+14. `14-secret-kets-on-github.png.png` — GitHub repository secrets configuration.
+15. `15-expanded-smoke-test.png.png` — Successful smoke test.
+16. `16-expanded-public-test.png.png` — Successful public deployment check.
+17. `17-phase3-updated-version-live.png.png` — Updated application version running live.
+18. `18-terminal-deployment-history.png (2).png` — Deployment history on the VM.
+19. `19-docker-hub-tags-showing-sha-687e2ea.png.png` — Docker Hub images with the new version tag.
+
+### Rollback and final verification
+
+20. `20-previous_tag.png.png` — Previously deployed version tag.
+21. `21-website footer.png.png` — Application footer showing the deployed version.
+22. `22-rollback-workflow-success.png.png` — Successful manual rollback workflow.
+23. `23-rollback-history-proof.png.png` — Rollback recorded in deployment history.
+24. `24-website-footer.png` — Website footer after rollback.
+25. `25-number-of-screenshots-in-vscode.png.png` — Screenshot evidence folder in Visual Studio Code.
+26. `26-clean-clone-test-success.png.png` — Successful clean-clone test with container and health-check results.
+
+## 15. Where to Find Each Required Item
+
+| Required item | Location |
+|---|---|
+| Project documentation and deployment instructions | `README.md` |
+| Architecture diagram | `docs/architecture.png` |
+| Screenshots and evidence | `docs/Screenshots/` |
+| Frontend Dockerfile | `frontend/Dockerfile` |
+| Backend Dockerfile | `backend/Dockerfile` |
+| Docker Compose configuration | `docker-compose.yml` |
+| Production Compose configuration | `docker-compose.prod.yml` |
+| CI/CD workflow | `.github/workflows/ci-cd.yml` |
+| Rollback workflow | `.github/workflows/rollback.yml` |
+| Completed design worksheet | `docs/design-worksheet.md` |
+| Incident report | `docs/incident-report.pdf` |
+| Successful deployment and rollback proof | `docs/Screenshots/` |
+| Public access and port proof | `docs/Screenshots/` |
+| Clean-clone test proof | `docs/Screenshots/26-clean-clone-test-success.png.png` |
+| Complete source code | GitHub repository |
+
+## 16. GitHub Repository
+
+Project repository:
+
+https://github.com/Xtoprincess/formflow
+
+The repository contains the application source code, Docker configuration, deployment scripts, GitHub Actions workflows and project documentation.
+
+## 17. Conclusion
+
+FormFlow demonstrates how a three-tier application can be containerized, tested, versioned and deployed through an automated CI/CD pipeline.
+
+The project also demonstrates secure secret handling, AWS virtual machine deployment, health verification, deployment history, rollback and clean-clone testing.
