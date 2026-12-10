@@ -148,6 +148,105 @@ The PostgreSQL image uses:
 ```text
 postgres:16-alpine
 ```
+## Dockerfiles Explained
+
+FormFlow uses two separate Dockerfiles to build the frontend and backend images. Each Dockerfile defines the environment and instructions required to package its respective application component.
+
+PostgreSQL uses the official PostgreSQL Docker image and is configured through Docker Compose. It does not require a custom Dockerfile in this project.
+
+### Backend Dockerfile
+
+Location: `backend/Dockerfile`
+
+The backend is built using Python 3.12 slim because the application is written in Python and uses Flask.
+
+```dockerfile
+FROM python:3.12-slim
+
+ARG APP_VERSION=unknown
+ENV APP_VERSION=${APP_VERSION} \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY app.py .
+
+RUN useradd --create-home appuser
+USER appuser
+
+EXPOSE 5000
+
+CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "2", "--preload", "app:app"]
+```
+
+**Explanation of the instructions**
+
+| Instruction | Purpose |
+|---|---|
+| `FROM python:3.12-slim` | Selects the lightweight Python 3.12 base image. |
+| `ARG APP_VERSION=unknown` | Defines a build-time variable for the application version. |
+| `ENV APP_VERSION=${APP_VERSION}` | Makes the application version available inside the container. |
+| `PYTHONDONTWRITEBYTECODE=1` | Prevents Python from generating bytecode files. |
+| `PYTHONUNBUFFERED=1` | Allows Python output to appear immediately in container logs. |
+| `WORKDIR /app` | Sets `/app` as the working directory. |
+| `COPY requirements.txt .` | Copies the dependency list into the image. |
+| `RUN pip install --no-cache-dir -r requirements.txt` | Installs the Python packages required by the backend. |
+| `COPY app.py .` | Copies the Flask application code into the image. |
+| `RUN useradd --create-home appuser` | Creates a separate Linux user for running the application. |
+| `USER appuser` | Runs the application as the non-root user instead of root. |
+| `EXPOSE 5000` | Documents the port used by the backend application. |
+| `CMD [...]` | Starts the Flask application using Gunicorn. |
+
+**How the Gunicorn command works**
+
+The final instruction starts the backend application.
+
+- `gunicorn` starts the application server.
+- `--bind 0.0.0.0:5000` makes the server listen on port 5000 on all container network interfaces.
+- `--workers 2` starts two worker processes.
+- `--preload` loads the application before the worker processes are created.
+- `app:app` identifies the Flask application object named `app` inside `app.py`.
+
+### Frontend Dockerfile
+
+Location: `frontend/Dockerfile`
+
+The frontend uses Nginx to serve the application's HTML page.
+
+```dockerfile
+FROM nginx:1.27-alpine
+
+ARG APP_VERSION=unknown
+
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY index.html /usr/share/nginx/html/index.html
+RUN echo "${APP_VERSION}" > /usr/share/nginx/html/version.txt
+
+EXPOSE 80
+```
+
+**Explanation of the instructions**
+
+| Instruction | Purpose |
+|---|---|
+| `FROM nginx:1.27-alpine` | Uses the lightweight Nginx Alpine image as the base image. |
+| `ARG APP_VERSION=unknown` | Defines a build-time application version variable. |
+| `COPY nginx.conf /etc/nginx/conf.d/default.conf` | Copies the custom Nginx configuration into its configuration directory. |
+| `COPY index.html /usr/share/nginx/html/index.html` | Copies the frontend webpage into the directory served by Nginx. |
+| `RUN echo "${APP_VERSION}" > /usr/share/nginx/html/version.txt` | Creates a file containing the application version. |
+| `EXPOSE 80` | Documents the port used by Nginx to serve the frontend. |
+
+### Why Two Dockerfiles Are Used
+
+The frontend and backend perform different functions and require different runtime environments.
+
+The backend uses Python and Gunicorn to process application requests, while the frontend uses Nginx to serve the webpage.
+
+Building them separately allows each component to have its own image, configuration and dependencies. This also makes it possible to build, version and deploy the two components independently.
 
 ## 7. CI/CD Pipeline
 
