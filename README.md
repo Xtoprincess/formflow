@@ -193,6 +193,11 @@ The application is deployed to an Ubuntu virtual machine on AWS EC2.
 The deployment uses Docker and Docker Compose on the VM.
 
 The production deployment files are stored in:
+### AWS EC2 Instance
+
+The screenshot below shows the FormFlow virtual machine in the AWS EC2 console. It provides evidence of the cloud infrastructure used to host the application.
+
+![AWS EC2 Instance Running](docs/Screenshots/27-aws-ec2-instance-running.png)
 
 `/opt/formflow`
 
