@@ -125,30 +125,7 @@ A successful response reports the database status, application status and runnin
 docker compose down
 ```
 
-## 6. Docker Images and Versioning
-
-The frontend and backend are built as separate Docker images and published to Docker Hub.
-
-Docker Hub account:
-
-`endysamson`
-
-Images are tagged using the first seven characters of the Git commit SHA.
-
-Example:
-
-```text
-sha-687e2ea
-```
-
-This approach makes each deployment identifiable and allows a previous version to be restored.
-
-The PostgreSQL image uses:
-
-```text
-postgres:16-alpine
-```
-## Dockerfiles Explained
+## 6. Dockerfiles Explained
 
 FormFlow uses two separate Dockerfiles to build the frontend and backend images. Each Dockerfile defines the environment and instructions required to package its respective application component.
 
@@ -248,8 +225,155 @@ The backend uses Python and Gunicorn to process application requests, while the 
 
 Building them separately allows each component to have its own image, configuration and dependencies. This also makes it possible to build, version and deploy the two components independently.
 
-## 7. CI/CD Pipeline
 
+## 7. Docker Images and Versioning
+
+The frontend and backend are built as separate Docker images and published to Docker Hub.
+
+Docker Hub account:
+
+`endysamson`
+
+Images are tagged using the first seven characters of the Git commit SHA.
+
+Example:
+
+```text
+sha-687e2ea
+```
+
+This approach makes each deployment identifiable and allows a previous version to be restored.
+
+The PostgreSQL image uses:
+
+```text
+postgres:16-alpine
+```
+## 8. Docker Compose Configuration
+
+FormFlow uses Docker Compose to manage its three application services: frontend, backend and PostgreSQL database.
+
+Docker Compose allows these services to run together while defining their configuration, networking, environment variables, persistent storage and health checks.
+
+The project contains two Docker Compose configuration files.
+
+###  Local Development Configuration
+
+File location: `docker-compose.yml`
+
+This file is used to build and run the application during local development.
+
+It defines three services:
+
+**Database service (`db`)**
+
+- Uses the official `postgres:16-alpine` Docker image.
+- Reads the database name, username and password from environment variables.
+- Uses a named volume called `db_data` to preserve database information.
+- Connects to the `backend_net` network.
+- Includes a health check using `pg_isready` to confirm that PostgreSQL is ready to accept connections.
+
+**Backend service (`backend`)**
+
+- Builds the backend image using the Dockerfile in the `backend` directory.
+- Uses the Docker Hub image name and image tag specified through environment variables.
+- Receives the application version through the `APP_VERSION` build argument.
+- Receives database connection details through environment variables.
+- Uses `DB_HOST: db` to connect to the database using its Docker Compose service name.
+- Waits for the database health check to pass before starting.
+- Connects to both `frontend_net` and `backend_net`.
+- Includes a health check that sends a request to the backend health endpoint.
+
+**Frontend service (`frontend`)**
+
+- Builds the frontend image using the Dockerfile in the `frontend` directory.
+- Uses Nginx to serve the application webpage.
+- Receives the application version through the `APP_VERSION` build argument.
+- Maps the host HTTP port to container port 80.
+- Waits for the backend health check to pass.
+- Connects to `frontend_net`.
+
+The frontend is the only service with a publicly published port. The backend and database are not directly exposed to the host through port mappings.
+
+###  Production Configuration
+
+File location: `docker-compose.prod.yml`
+
+This file is used when deploying FormFlow to the AWS EC2 virtual machine.
+
+Unlike the local configuration, the production Compose file pulls already-built frontend and backend images from Docker Hub instead of building them on the server.
+
+The production configuration:
+
+- Uses the official PostgreSQL image for the database.
+- Pulls the backend image using the configured Docker Hub username and image tag.
+- Pulls the frontend image using the configured Docker Hub username and image tag.
+- Reads database credentials and other configuration from environment variables.
+- Uses Docker networks to control communication between services.
+- Uses health checks to verify that the database and backend are ready.
+- Publishes the frontend through the configured HTTP port.
+
+This approach allows the deployment server to run previously built and tested images rather than rebuilding the application during deployment.
+
+###  Docker Networking
+
+FormFlow uses two Docker networks:
+
+**frontend_net**
+
+Connects the frontend and backend services, allowing communication between the user-facing application and the backend API.
+
+**backend_net**
+
+Connects the backend and database services.
+
+This network is configured with `internal: true`, restricting external connectivity through that network.
+
+The database does not need to be directly accessible from the internet. The backend communicates with it internally using the service name `db`.
+
+### Persistent Database Storage
+
+The Compose files define a named volume called `db_data`.
+
+It is mounted at:
+
+`/var/lib/postgresql/data`
+
+This is the directory where PostgreSQL stores its database files.
+
+Using a named volume helps preserve database information when containers are stopped, removed or recreated.
+
+###  Health Checks and Service Dependencies
+
+Health checks help Docker determine whether important services are ready.
+
+The database health check uses `pg_isready` to verify that PostgreSQL is accepting connections.
+
+The backend health check sends a request to:
+
+`http://localhost:5000/api/health`
+
+The frontend is configured to wait until the backend is healthy before starting.
+
+The backend similarly waits for the database health check to pass.
+
+These dependencies help control the service startup order and reduce the chance of an application component starting before its required service is ready.
+
+###  Difference Between Local and Production Compose Files
+
+| Feature | Local Development | Production |
+|---|---|---|
+| Configuration file | docker-compose.yml | docker-compose.prod.yml |
+| Frontend image | Built locally | Pulled from Docker Hub |
+| Backend image | Built locally | Pulled from Docker Hub |
+| Database image | PostgreSQL 16 Alpine | PostgreSQL 16 Alpine |
+| Application version | Supplied through build arguments and image tags | Supplied through image tags |
+| Deployment environment | Developer's computer | AWS EC2 virtual machine |
+
+Both configurations manage the same three application tiers, but they serve different purposes. The local configuration supports development and image building, while the production configuration runs the published images on the EC2 server.
+
+
+## 9. CI/CD PIPELINE
 The CI/CD pipeline is implemented with GitHub Actions.
 
 Workflow file:
@@ -285,7 +409,7 @@ After the build and test job succeeds, the deployment job:
 
 If the public check fails, the workflow attempts to restore the previous working version.
 
-## 8. AWS Deployment
+## 10. AWS Deployment
 
 The application is deployed to an Ubuntu virtual machine on AWS EC2.
 
@@ -312,7 +436,7 @@ The production `.env` file stays on the VM and is not copied into the GitHub rep
 
 The public application is accessed through HTTP port 80.
 
-## 9. Secrets and Configuration
+## 11. Secrets and Configuration
 
 Sensitive values are stored as GitHub Actions repository secrets and are never written directly into the workflow files.
 
@@ -330,7 +454,7 @@ The seven GitHub secrets used by this project are:
 
 Secret values must never be included in screenshots, documentation or source control.
 
-## 10. Rollback and Recovery
+## 12. Rollback and Recovery
 
 The project supports automatic and manual rollback.
 
@@ -356,7 +480,7 @@ If the tag field is left empty, the VM uses the previously saved version.
 
 The rollback workflow checks the live version and verifies the public application after the rollback.
 
-## 11. Clean Clone Test
+## 13. Clean Clone Test
 
 A clean-clone test was performed to confirm that the repository could be cloned into a fresh folder and run independently.
 
@@ -381,7 +505,7 @@ The test returned a successful health response:
 
 The temporary containers and test folder were removed after verification.
 
-## 12. Challenges and Solutions
+## 14. Challenges and Solutions
 
 One challenge encountered during the project was a Docker Hub authentication issue caused by an access token without the required write permission.
 
@@ -391,7 +515,7 @@ The pipeline was then rerun successfully, and the Docker images were pushed and 
 
 Another adaptation was using AWS EC2 instead of Azure for virtual machine deployment. This allowed the project to retain its Docker and GitHub Actions deployment approach while using the available cloud account.
 
-## 13. Cleanup and Cost Considerations
+## 15. Cleanup and Cost Considerations
 
 The project uses AWS EC2 and Docker Hub.
 
@@ -405,7 +529,7 @@ docker compose down
 
 Do not remove production data volumes unless the data is no longer needed.
 
-## 14. Screenshots and Evidence
+## 16. Screenshots and Evidence
 
 The following screenshots document the project setup, application, Docker images, deployment pipeline, rollback and clean-clone test.
 
@@ -444,7 +568,7 @@ The following screenshots document the project setup, application, Docker images
 25. `25-number-of-screenshots-in-vscode.png.png` — Screenshot evidence folder in Visual Studio Code.
 26. `26-clean-clone-test-success.png.png` — Successful clean-clone test with container and health-check results.
 
-## 15. Where to Find Each Required Item
+## 17. Where to Find Each Required Item
 
 | Required item | Location |
 |---|---|
@@ -464,7 +588,7 @@ The following screenshots document the project setup, application, Docker images
 | Clean-clone test proof | `docs/Screenshots/26-clean-clone-test-success.png.png` |
 | Complete source code | GitHub repository |
 
-## 16. GitHub Repository
+## 18. GitHub Repository
 
 Project repository:
 
@@ -472,7 +596,7 @@ https://github.com/Xtoprincess/formflow
 
 The repository contains the application source code, Docker configuration, deployment scripts, GitHub Actions workflows and project documentation.
 
-## 17. Conclusion
+## 19. Conclusion
 
 FormFlow demonstrates how a three-tier application can be containerized, tested, versioned and deployed through an automated CI/CD pipeline.
 
