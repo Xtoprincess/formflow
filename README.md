@@ -545,7 +545,6 @@ The following screenshots document the project setup, application, Docker images
 8. `08-terminal-docker-images-with-no-tags.png.png` — Docker images before version tagging.
 9. `09-terminal-with-the-three-container-running.png.png` — Three application containers running.
 10. `10-formfow-with-public-IP-sha-6e1f13c.png.png` — Application accessed through the public IP.
-27. `27-aws-ec2-instance-running.png` — AWS EC2 instance used to host FormFlow.
 
 ### Infrastructure and CI/CD
 
@@ -568,6 +567,7 @@ The following screenshots document the project setup, application, Docker images
 24. `24-website-footer.png` — Website footer after rollback.
 25. `25-number-of-screenshots-in-vscode.png.png` — Screenshot evidence folder in Visual Studio Code.
 26. `26-clean-clone-test-success.png.png` — Successful clean-clone test with container and health-check results.
+27. `27-aws-ec2-instance-running.png` — AWS EC2 instance used to host FormFlow.
 
 ## 17. Where to Find Each Required Item
 
