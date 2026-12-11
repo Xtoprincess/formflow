@@ -38,8 +38,6 @@ Only HTTP port 80 is publicly exposed. The backend and database ports are not di
 - Bash scripts
 
 ## 4. Repository Structure
-
-```text
 formflow/
 ├── .github/
 │   ├── scripts/
@@ -47,7 +45,9 @@ formflow/
 │       ├── ci-cd.yml
 │       └── rollback.yml
 ├── backend/
-│   └── Dockerfile
+│   ├── Dockerfile
+│   ├── app.py
+│   └── requirements.txt
 ├── deploy/
 │   ├── deploy.sh
 │   ├── rollback.sh
@@ -60,12 +60,17 @@ formflow/
 │   ├── incident-report.md
 │   └── incident-report.pdf
 ├── frontend/
-│   └── Dockerfile
+│   ├── Dockerfile
+│   ├── index.html
+│   └── nginx.conf
 ├── infra/
+├── .env.example
+├── .gitignore
 ├── docker-compose.yml
 ├── docker-compose.prod.yml
 └── README.md
-```
+
+
 
 ## 5. Running the Application Locally
 
@@ -415,8 +420,9 @@ The application is deployed to an Ubuntu virtual machine on AWS EC2.
 
 The deployment uses Docker and Docker Compose on the VM.
 
-The production deployment files are stored in:
-### AWS EC2 Instance
+The production deployment files are stored in the following directory on the EC2 virtual machine:
+
+`/opt/formflow`
 
 The screenshot below shows the FormFlow virtual machine in the AWS EC2 console. It provides evidence of the cloud infrastructure used to host the application.
 

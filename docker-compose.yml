@@ -22,7 +22,7 @@ services:
   # tier 2: backend
   backend:
     image: ${DOCKERHUB_USER:?DOCKERHUB_USER is not set}/formflow-backend:${IMAGE_TAG:?IMAGE_TAG is not set}
-    # same architecture as the Azure VM
+    # # build for the x86_64 architecture used by the AWS EC2 instance
     platform: linux/amd64
     build:
       context: ./backend
